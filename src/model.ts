@@ -43,6 +43,41 @@ export function sortRows<T extends AccountRow>(rows: readonly T[]): T[] {
   })
 }
 
+export interface PillState {
+  label: string
+  level: Level
+  /** What the pill is showing: real numbers, or an honest reason there are none. */
+  kind: "pct" | "no-data" | "unconfirmed" | "unreadable" | "unclear"
+}
+
+/**
+ * The pill for the provider a session is using. It follows the connection OpenCode uses for that provider. If that is
+ * unknown and the provider has several connections, it says so instead of picking one.
+ */
+export function providerPill(
+  rows: readonly AccountRow[],
+  providerID: string | undefined,
+  warnAt: number,
+  badAt: number,
+): PillState | undefined {
+  if (!providerID) return undefined
+  const mine = rows.filter((row) => row.integrationID === providerID)
+  if (mine.length === 0) return undefined
+
+  const row = mine.find((item) => item.active) ?? (mine.length === 1 ? mine[0] : undefined)
+  if (!row) return { label: `${mine[0]!.provider}: which account?`, level: "muted", kind: "unclear" }
+
+  const pct = worstPct(row)
+  if (row.status === "ok" && pct !== undefined) {
+    return { label: `${row.provider} ${pct.toFixed(0)}% left`, level: level(pct, warnAt, badAt), kind: "pct" }
+  }
+  if (row.status === "unverified") return { label: `${row.provider}: account not confirmed`, level: "warn", kind: "unconfirmed" }
+  if (row.status === "error" || row.status === "needs_auth") {
+    return { label: `${row.provider}: can't read`, level: "warn", kind: "unreadable" }
+  }
+  return { label: `${row.provider}: no limit data`, level: "muted", kind: "no-data" }
+}
+
 /** The account closest to running out, for a one-line warning. */
 export function lowest(rows: readonly AccountRow[], warnAt: number, badAt: number) {
   const entry = sortRows(rows)

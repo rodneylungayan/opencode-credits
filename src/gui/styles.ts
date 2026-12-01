@@ -20,5 +20,9 @@ export const css = `
 .oc-credits-meta { grid-column: 1 / -1; }
 .oc-credits-err { color: #f87171; }
 .oc-credits-h { font-weight: 600; margin: 4px 0 -4px; }
+.oc-credits-bubble-row { display: flex; justify-content: flex-start; padding: 6px 10px; pointer-events: none; }
+.oc-credits-bubble { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; appearance: none; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); background: color-mix(in srgb, Canvas 88%, currentColor 12%); color: inherit; border-radius: 99px; padding: 4px 12px; font: inherit; font-size: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.oc-credits-bubble:hover { background: color-mix(in srgb, Canvas 78%, currentColor 22%); }
+.oc-credits-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
 .oc-credits-model { display: flex; justify-content: space-between; gap: 8px; padding-left: 10px; }
 `

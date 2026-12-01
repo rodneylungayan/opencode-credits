@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>opencode-credits featured image</title>
+    <style>
+      /* Source for docs/featured.png and the portfolio card. Render at 1200x750. The panel image uses made-up sample data. */
+      html, body { margin: 0; width: 1200px; height: 750px; overflow: hidden; }
+      body {
+        font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+        color: #f4f1ee;
+        background:
+          radial-gradient(900px 600px at 105% -10%, rgba(255, 255, 255, 0.07), transparent 60%),
+          radial-gradient(700px 500px at -10% 110%, rgba(74, 222, 128, 0.10), transparent 60%),
+          #131010;
+        display: grid;
+        grid-template-columns: 560px 1fr;
+        align-items: center;
+        gap: 36px;
+        padding: 0 64px;
+        box-sizing: border-box;
+      }
+      .brand { display: flex; align-items: center; gap: 18px; margin-bottom: 30px; }
+      .brand img { width: 84px; height: 84px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+      .brand .plus { font-size: 30px; color: #8a8585; }
+      .badge { font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #b9b3b3; }
+      h1 { font-size: 66px; line-height: 1.04; margin: 0 0 20px; letter-spacing: -0.02em; }
+      h1 span { color: #4ade80; }
+      p { font-size: 25px; line-height: 1.4; margin: 0; color: #cfc9c9; max-width: 500px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+      .chips span { border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 99px; padding: 7px 16px; font-size: 18px; color: #e6e1e1; }
+      .shot {
+        height: 590px;
+        border-radius: 18px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+        background: #131010;
+        transform: rotate(1.6deg);
+      }
+      .shot img { width: 100%; display: block; object-fit: cover; object-position: top; }
+      .note { position: absolute; right: 70px; bottom: 26px; font-size: 14px; color: #8a8585; }
+    </style>
+  </head>
+  <body>
+    <div>
+      <div class="brand">
+        <img src="./opencode-logo.svg" alt="OpenCode" />
+        <div>
+          <div class="badge">Plugin for OpenCode</div>
+        </div>
+      </div>
+      <h1>opencode<span>-credits</span></h1>
+      <p>See how much is left on every provider you have connected, per account.</p>
+      <div class="chips">
+        <span>% left</span>
+        <span>Per account</span>
+        <span>Usage dashboard</span>
+        <span>Desktop &amp; terminal</span>
+      </div>
+    </div>
+    <div class="shot"><img src="./screenshots/credits.png" alt="The Credits tab, with sample data" /></div>
+    <div class="note">Sample data</div>
+  </body>
+</html>

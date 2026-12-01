@@ -42,6 +42,8 @@ export interface AdapterInput {
   integrationID: string
   /** Account email OpenCode has on record for this connection, if any. */
   account?: string
+  /** How many connections this provider has. Adapters that read one machine-wide login use it to avoid guessing. */
+  connectionCount?: number
   fetch: typeof fetch
   signal?: AbortSignal
 }
@@ -53,10 +55,26 @@ export interface Adapter {
   integrations: readonly string[]
   /** Optional extra check, e.g. only OAuth credentials. */
   accepts?: (credential: Credential) => boolean
+  /** Overrides the default 10 second limit, for adapters that run a local program. */
+  timeoutMs?: number
   fetch(input: AdapterInput): Promise<AdapterResult>
 }
 
-export type RowStatus = "ok" | "unsupported" | "needs_auth" | "error"
+/**
+ * ok: real numbers. unsupported: the provider offers no usage data. unverified: data exists but cannot be confirmed as
+ * this account's, so none is shown. needs_auth / error: could not read.
+ */
+export type RowStatus = "ok" | "unsupported" | "unverified" | "needs_auth" | "error"
+
+/** What OpenCode itself recorded for a provider. Not a limit, just activity. */
+export interface Activity {
+  /** True when the provider has several accounts. OpenCode records activity per provider, not per account. */
+  shared?: boolean
+  days: number
+  steps: number
+  tokens: number
+  cost: number
+}
 
 export interface AccountRow {
   /** `${integrationID}:${connectionID|envName}` */
@@ -81,6 +99,10 @@ export interface AccountRow {
   asOf?: number
   note?: string
   adapter?: string
+  /** Filled in by the page for rows without limit data, from OpenCode's own records. */
+  activity?: Activity
+  /** True when this is the connection OpenCode currently uses for its provider. Unknown when absent. */
+  active?: boolean
 }
 
 export interface ConnectionLike {

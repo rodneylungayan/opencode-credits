@@ -4,6 +4,6 @@
     "jsx": "preserve",
     "jsxImportSource": "solid-js"
   },
-  "include": ["src/gui.tsx", "src/gui", "src/format.ts", "src/model.ts", "src/usage.ts", "src/types.ts", "src/rpc.ts"],
+  "include": ["demo", "src/gui.tsx", "src/gui", "src/format.ts", "src/model.ts", "src/usage.ts", "src/types.ts", "src/rpc.ts"],
   "exclude": []
 }

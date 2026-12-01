@@ -5,11 +5,13 @@ import {
   Panel,
   Plugin,
   SettingsPage,
+  Slot,
   Style,
   TitlebarItem,
   type PanelTab,
 } from "@opencode/plugin/gui"
-import { lowest } from "./model.ts"
+import { Show } from "solid-js"
+import { lowest, providerPill } from "./model.ts"
 import { CreditsPanel } from "./gui/Panel.tsx"
 import { createCreditsStore } from "./gui/store.ts"
 import { css } from "./gui/styles.ts"
@@ -117,19 +119,44 @@ export default Plugin.define({
       }
     })
 
-    // The floating pill above the composer. Colours with how low the account is. Clicking opens the page.
+    // Inside a session: the floating pill above the composer follows the provider of the model in use.
+    // Click opens the page. Colours with how low it is. Providers with no limit data say so, with no colour.
     ctx.add(ComposerPill, {
-      id: "low",
-      show: (): ReturnType<ComposerPill["show"]> => {
-        const low = lowest(store.rows(), store.warnAt, store.badAt)
-        if (!low) return undefined
+      id: "provider",
+      show: (input): ReturnType<ComposerPill["show"]> => {
+        const providerID = input.screen.composer.model()?.providerID
+        const pill = providerPill(store.rows(), providerID, store.warnAt, store.badAt)
+        if (!pill) return undefined
         return {
-          label: low.label,
+          label: pill.label,
           icon: "status",
-          tone: low.level === "bad" ? "danger" : low.level === "warn" ? "warning" : "success",
+          tone:
+            pill.level === "bad" ? "danger" : pill.level === "warn" ? "warning" : pill.level === "good" ? "success" : undefined,
           title: `${ctx.t("title")}. Click to open.`,
           run: openPage,
         }
+      },
+    })
+
+    // Outside a session (Home and similar): a bubble at the bottom left showing the account closest to running out.
+    ctx.add(Slot, {
+      at: "window.bottom",
+      render: () => {
+        const low = () => (ctx.sessions.current() ? undefined : lowest(store.rows(), store.warnAt, store.badAt))
+        return (
+          <Show when={low()}>
+            <div class="oc-credits-bubble-row">
+              <button
+                class={`oc-credits-bubble oc-credits-${low()!.level}`}
+                title={`${ctx.t("title")}. Click to open.`}
+                onClick={openPage}
+              >
+                <span class="oc-credits-dot" />
+                {low()!.label}
+              </button>
+            </div>
+          </Show>
+        )
       },
     })
 

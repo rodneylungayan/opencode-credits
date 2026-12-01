@@ -6,7 +6,7 @@ import { bar, formatAge, formatAmount, formatPct, formatReset, level, type Level
 import { COLORS, DAY, lowest, numberRecord, PERIODS, sortRows, thresholds, unwrap } from "./model.ts"
 import { Credits } from "./rpc.ts"
 import type { AccountRow, BalancesOutput } from "./types.ts"
-import { byProvider, formatTokens, totalTokens, withFallbackBudgets, type StatsLike } from "./usage.ts"
+import { byProvider, describeActivity, formatTokens, totalTokens, withFallbackBudgets, type StatsLike } from "./usage.ts"
 import { worstPct } from "./format.ts"
 
 interface Limits {
@@ -135,10 +135,26 @@ function Page(props: { context: Context }) {
             {r().message}
           </text>
         </Show>
-        <Show when={r().note || (r().status === "unsupported" && r().message)}>
+        <Show when={r().status === "unverified"}>
+          <text fg={COLORS.warn}>
+            {"  "}⚠ Account not confirmed. {r().message}
+          </text>
+        </Show>
+        <Show when={r().status === "unsupported"}>
+          <text fg={COLORS.muted}>
+            {"  "}No usage limit data. {r().message}
+          </text>
+        </Show>
+        <Show when={r().note}>
           <text fg={COLORS.muted}>
             {"  "}
-            {r().note ?? r().message}
+            {r().note}
+          </text>
+        </Show>
+        <Show when={r().activity}>
+          <text fg={COLORS.muted}>
+            {"  "}
+            {describeActivity(r().activity)}
           </text>
         </Show>
         <Show when={r().pctBasis === "peak"}>

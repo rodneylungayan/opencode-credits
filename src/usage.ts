@@ -60,23 +60,44 @@ export function withFallbackBudgets(
   monthly: StatsLike | undefined,
   budgets: Record<string, number>,
 ): AccountRow[] {
-  const spent = new Map(byProvider(monthly).map((provider) => [provider.providerID, provider.cost]))
+  const providers = new Map(byProvider(monthly).map((provider) => [provider.providerID, provider]))
+  const accounts = new Map<string, number>()
+  for (const row of rows) accounts.set(row.integrationID, (accounts.get(row.integrationID) ?? 0) + 1)
   return rows.map((row) => {
-    if (row.status !== "unsupported") return row
-    const budget = budgets[row.id] ?? budgets[row.integrationID]
-    const used = spent.get(row.integrationID) ?? 0
-    if (!budget || budget <= 0) {
-      return { ...row, unit: "USD", note: `Spent via OpenCode (30d): $${used.toFixed(2)}. Set a budget to see % left.` }
+    // Only rows without trustworthy limit data get activity. Rows with real numbers are left exactly as they are.
+    if (row.status !== "unsupported" && row.status !== "unverified") return row
+    const used = providers.get(row.integrationID)
+    const activity = {
+      days: 30,
+      steps: used?.steps ?? 0,
+      tokens: used?.tokens ?? 0,
+      cost: used?.cost ?? 0,
+      // OpenCode records activity per provider, so with several accounts it cannot be split between them.
+      ...((accounts.get(row.integrationID) ?? 1) > 1 ? { shared: true } : {}),
     }
-    const remaining = Math.max(0, budget - used)
+
+    // A budget only makes sense for providers that bill by use. Unverified rows never get a percentage.
+    const budget = row.status === "unsupported" ? (budgets[row.id] ?? budgets[row.integrationID]) : undefined
+    if (!budget || budget <= 0) return { ...row, activity }
+
+    const remaining = Math.max(0, budget - activity.cost)
     return {
       ...row,
+      activity,
       unit: "USD",
       remaining,
       total: budget,
       pctLeft: clampPct((remaining / budget) * 100),
       pctBasis: "budget",
-      note: `Budget $${budget} minus $${used.toFixed(2)} spent via OpenCode in the last 30 days.`,
+      note: `Your budget of $${budget} minus $${activity.cost.toFixed(2)} recorded by OpenCode in the last 30 days.`,
     }
   })
+}
+
+export function describeActivity(activity: AccountRow["activity"]): string {
+  if (!activity) return ""
+  if (activity.steps === 0) return `Nothing recorded by OpenCode in the last ${activity.days} days.`
+  const cost = activity.cost > 0 ? ` · $${activity.cost.toFixed(2)}` : ""
+  const scope = activity.shared ? " (all accounts on this provider)" : ""
+  return `Last ${activity.days} days in OpenCode${scope}: ${activity.steps} steps · ${formatTokens(activity.tokens)} tokens${cost}`
 }

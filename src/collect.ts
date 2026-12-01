@@ -1,4 +1,6 @@
 import { findAdapter } from "./adapters/index.ts"
+import { Unverified } from "./errors.ts"
+import { unsupportedReason } from "./reasons.ts"
 import type {
   AccountRow,
   Adapter,
@@ -18,6 +20,8 @@ export interface CollectOptions {
   peaks: Record<string, number>
   /** Optional user budget per row id or integration id, in the provider's unit. */
   budgets?: Record<string, number>
+  /** The connection OpenCode uses now for each integration: integration id to connection id (or env var name). */
+  active?: Record<string, string>
   timeoutMs?: number
 }
 
@@ -69,6 +73,7 @@ export async function collect(options: CollectOptions): Promise<CollectResult> {
     const source = connection.type === "env" ? "env" : "credential"
     const label = connection.type === "env" ? `env ${connection.name ?? ""}`.trim() : (connection.label ?? "")
     const id = `${integration.id}:${connection.id ?? connection.name ?? label}`
+    const activeKey = options.active?.[integration.id]
     const base: AccountRow = {
       id,
       integrationID: integration.id,
@@ -76,6 +81,7 @@ export async function collect(options: CollectOptions): Promise<CollectResult> {
       label,
       source,
       status: "unsupported",
+      ...(activeKey === undefined ? {} : { active: activeKey === (connection.id ?? connection.name) }),
     }
 
     if (connection.status?.status === "needs_auth") {
@@ -96,16 +102,27 @@ export async function collect(options: CollectOptions): Promise<CollectResult> {
       return {
         ...base,
         account,
-        message: "No balance API for this provider. Showing OpenCode's recorded spend instead.",
+        message: unsupportedReason(integration.id),
       }
     }
 
     let result: AdapterResult
     try {
-      result = await withTimeout(options.timeoutMs ?? 10_000, (signal) =>
-        adapter.fetch({ credential, integrationID: integration.id, account, fetch: options.fetch, signal }),
+      result = await withTimeout(adapter.timeoutMs ?? options.timeoutMs ?? 10_000, (signal) =>
+        adapter.fetch({
+          credential,
+          integrationID: integration.id,
+          account,
+          connectionCount: integration.connections.length,
+          fetch: options.fetch,
+          signal,
+        }),
       )
     } catch (error) {
+      // Data that may belong to another account is never shown. The row says why instead.
+      if (error instanceof Unverified) {
+        return { ...base, account, adapter: adapter.id, status: "unverified", message: describeError(error) }
+      }
       return { ...base, account, adapter: adapter.id, status: "error", message: describeError(error) }
     }
 

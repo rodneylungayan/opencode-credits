@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import { formatAge, formatAmount, formatPct, formatReset, level } from "../format.ts"
 import { PERIODS } from "../model.ts"
 import type { AccountRow } from "../types.ts"
-import { byProvider, formatTokens, totalTokens } from "../usage.ts"
+import { byProvider, describeActivity, formatTokens, totalTokens } from "../usage.ts"
 import type { CreditsStore } from "./store.ts"
 
 function Meter(props: { pct?: number; label?: string; detail?: string; store: CreditsStore }) {
@@ -58,8 +58,21 @@ function Account(props: { row: AccountRow; store: CreditsStore }) {
           {r().message}
         </div>
       </Show>
-      <Show when={r().note || (r().status === "unsupported" && r().message)}>
-        <div class="oc-credits-muted oc-credits-small">{r().note ?? r().message}</div>
+      <Show when={r().status === "unverified"}>
+        <div class="oc-credits-warn oc-credits-small">
+          <strong>⚠ Account not confirmed.</strong> {r().message}
+        </div>
+      </Show>
+      <Show when={r().status === "unsupported"}>
+        <div class="oc-credits-muted oc-credits-small">
+          <strong>No usage limit data.</strong> {r().message}
+        </div>
+      </Show>
+      <Show when={r().note}>
+        <div class="oc-credits-muted oc-credits-small">{r().note}</div>
+      </Show>
+      <Show when={r().activity}>
+        <div class="oc-credits-muted oc-credits-small">{describeActivity(r().activity)}</div>
       </Show>
       <Show when={r().pctBasis === "peak"}>
         <div class="oc-credits-muted oc-credits-small">% is measured against the highest balance seen. Set budgets in opencode.json for an exact figure.</div>

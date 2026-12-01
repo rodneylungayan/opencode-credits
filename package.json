@@ -23,6 +23,7 @@
     "build": "vite build",
     "dev": "vite build --watch",
     "deploy": "node scripts/deploy.mjs",
+    "demo": "vite --config vite.demo.config.ts",
     "prepare": "vite build"
   },
   "dependencies": {

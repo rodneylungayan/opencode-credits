@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { adapters } from "./adapters/index.ts"
+import { adaptersFor } from "./adapters/index.ts"
 import { collect } from "./collect.ts"
 import { Credits } from "./rpc.ts"
 import type { BalancesOutput, ConnectionLike, Credential, IntegrationLike } from "./types.ts"
@@ -20,6 +20,7 @@ export default Plugin.define({
   id: "opencode-credits",
   async setup(ctx) {
     const budgets = numberRecord((ctx.options as Record<string, unknown>).budgets)
+    const adapters = adaptersFor(ctx.options as Record<string, unknown>)
     let cache: BalancesOutput | undefined
     let inflight: Promise<BalancesOutput> | undefined
 
@@ -38,11 +39,28 @@ export default Plugin.define({
         integrations = all
       }
 
+      // Which connection OpenCode uses right now for each provider, so a session can show the account it is on.
+      const active: Record<string, string> = {}
+      await Promise.all(
+        integrations.map(async (integration) => {
+          try {
+            const connection = (await ctx.integration.connection.active(integration.id)) as
+              | { type: string; id?: string; name?: string }
+              | undefined
+            const key = connection?.id ?? connection?.name
+            if (key) active[integration.id] = key
+          } catch {
+            /* unknown is fine. The pill then falls back to the only connection, or says it is unclear. */
+          }
+        }),
+      )
+
       const stored = await ctx.storage.get("peaks")
       const result = await collect({
         integrations,
         adapters,
         budgets,
+        active,
         peaks: numberRecord(stored),
         fetch: globalThis.fetch,
         resolve: async (_integrationID: string, connection: ConnectionLike) => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { byProvider, formatTokens, withFallbackBudgets, type StatsLike } from "../src/usage.ts"
+import { byProvider, describeActivity, formatTokens, withFallbackBudgets, type StatsLike } from "../src/usage.ts"
 import type { AccountRow } from "../src/types.ts"
 
 const tokens = (input: number, output: number) => ({ input, output, reasoning: 0, cache: { read: 0, write: 0 } })
@@ -43,10 +43,39 @@ test("fallback budget turns OpenCode spend into a percentage", () => {
   assert.equal(row!.pctBasis, "budget")
 })
 
-test("without a budget the row shows spend only and no percentage", () => {
+test("without a budget the row shows recorded activity and no percentage", () => {
   const [row] = withFallbackBudgets([unsupported("openai")], stats, {})
   assert.equal(row!.pctLeft, undefined)
-  assert.match(row!.note ?? "", /\$3\.00/)
+  assert.deepEqual(row!.activity, { days: 30, steps: 15, tokens: 550, cost: 3 })
+  assert.equal(describeActivity(row!.activity), "Last 30 days in OpenCode: 15 steps · 550 tokens · $3.00")
+})
+
+test("with several accounts on one provider, activity is labelled as shared, never as one account's", () => {
+  const rows = [
+    { ...unsupported("openai"), id: "openai:a", status: "unverified" as const },
+    { ...unsupported("openai"), id: "openai:b", status: "unsupported" as const },
+    unsupported("anthropic"),
+  ]
+  const [a, b, single] = withFallbackBudgets(rows, stats, {})
+  assert.equal(a!.activity!.shared, true)
+  assert.equal(b!.activity!.shared, true)
+  assert.match(describeActivity(a!.activity), /all accounts on this provider/)
+  assert.equal(single!.activity!.shared, undefined)
+  assert.doesNotMatch(describeActivity(single!.activity), /all accounts/)
+})
+
+test("providers with nothing recorded say so instead of showing zeros", () => {
+  const [row] = withFallbackBudgets([unsupported("xai")], stats, {})
+  assert.equal(describeActivity(row!.activity), "Nothing recorded by OpenCode in the last 30 days.")
+})
+
+test("unverified rows get activity but never a percentage, even with a budget", () => {
+  const unverified: AccountRow = { ...unsupported("openai"), status: "unverified", message: "Can't tell which account" }
+  const [row] = withFallbackBudgets([unverified], stats, { openai: 100 })
+  assert.equal(row!.status, "unverified")
+  assert.equal(row!.pctLeft, undefined)
+  assert.equal(row!.remaining, undefined)
+  assert.equal(row!.activity!.steps, 15)
 })
 
 test("a budget per connection beats a per-provider budget, overspend floors at zero", () => {

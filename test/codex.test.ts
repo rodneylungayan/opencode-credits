@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import { Unverified } from "../src/errors.ts"
 import { emailFromAuthFile, makeCodexAdapter, parseRateLimits, readCodexLimits } from "../src/adapters/codex.ts"
 
 const event = (primary: number, secondary: number) =>
@@ -83,7 +84,11 @@ test("limits are only attributed to the account Codex is signed in to", async ()
   assert.equal(same.pctLeft, 50)
   assert.equal(same.account, "ME@company.com")
 
-  await assert.rejects(run(adapter, oauth("other@personal.com")), /not other@personal\.com/)
+  await assert.rejects(run(adapter, oauth("other@personal.com")), (error: Error) => {
+    assert.ok(error instanceof Unverified)
+    assert.match(error.message, /signed in as me@company\.com, not this account/)
+    return true
+  })
 })
 
 test("the ChatGPT account id is the most exact match and ignores emails", async () => {
@@ -109,16 +114,20 @@ test("the email stored by OpenCode on the connection is used when the token has 
   assert.doesNotMatch(ok.note ?? "", /Could not confirm/)
   await assert.rejects(
     adapter.fetch({ credential: oauth(), account: "else@home.com", integrationID: "openai", fetch }),
-    /not else@home\.com/,
+    /not this account/,
   )
 })
 
-test("an unidentifiable connection is shown but flagged as unconfirmed", async () => {
+test("an unidentifiable connection gets a warning and no numbers, never another account's values", async () => {
   const adapter = makeCodexAdapter(codexHome("me@company.com"))
-  const result = await run(adapter, oauth())
-  assert.match(result.note ?? "", /Could not confirm/)
-  assert.match(result.note ?? "", /signed in as me@company\.com/)
-  assert.equal(result.account, undefined)
+  await assert.rejects(run(adapter, oauth()), (error: Error) => {
+    assert.ok(error instanceof Unverified)
+    assert.match(error.message, /Can't tell which ChatGPT account/)
+    assert.match(error.message, /signed in as me@company\.com/)
+    // The warning must not carry any of the percentages.
+    assert.doesNotMatch(error.message, /\d+\s*%/)
+    return true
+  })
 })
 
 test("throws a helpful error when Codex was never used", () => {

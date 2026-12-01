@@ -3,6 +3,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import type { Adapter, AdapterResult, Window } from "../types.ts"
 import { num, obj } from "./http.ts"
+import { Unverified } from "../errors.ts"
 import { chatgptAccountId, emailFromJwt } from "./jwt.ts"
 
 const TAIL_BYTES = 512 * 1024
@@ -138,8 +139,9 @@ export function readCodexLimits(home = process.env.CODEX_HOME ?? join(homedir(),
 }
 
 /**
- * ChatGPT plan limits. The local logs belong to the one ChatGPT account Codex CLI is signed in to on this machine, so
- * a connection is only matched when its account is that one (or when its account cannot be determined).
+ * ChatGPT plan limits. The local logs belong to the one ChatGPT account Codex CLI is signed in to on this machine.
+ * A connection only gets numbers when it is confirmed to be that account. If it is a different account, or its
+ * identity cannot be determined, the row shows a warning and no numbers.
  */
 export function makeCodexAdapter(home?: string): Adapter {
   return {
@@ -153,34 +155,29 @@ export function makeCodexAdapter(home?: string): Adapter {
 
       const connectionEmail = account ?? (credential.type === "oauth" ? emailFromJwt(credential.access) : undefined)
       const connectionAccountId = credential.type === "oauth" ? chatgptAccountId(credential.access) : undefined
-      const mismatch = (message: string) => {
-        throw new Error(
-          `${message} Plan limits are read from Codex CLI on this machine. Sign in to Codex with this account to track it.`,
+      const codexWho = codex.email ?? "an unknown account"
+      const different = () =>
+        new Unverified(
+          `Codex CLI on this machine is signed in as ${codexWho}, not this account, so those limits don't apply here. Sign in to Codex with this account to track it.`,
         )
-      }
 
       // The most exact identifier wins: the ChatGPT account ID, then the email.
       let confirmed = false
       if (connectionAccountId && codex.accountId) {
-        if (connectionAccountId !== codex.accountId) {
-          mismatch(`Codex is signed in as ${codex.email ?? "a different account"}, not this one.`)
-        }
+        if (connectionAccountId !== codex.accountId) throw different()
         confirmed = true
       } else if (connectionEmail && codex.email) {
-        if (connectionEmail.toLowerCase() !== codex.email.toLowerCase()) {
-          mismatch(`Codex is signed in as ${codex.email}, not ${connectionEmail}.`)
-        }
+        if (connectionEmail.toLowerCase() !== codex.email.toLowerCase()) throw different()
         confirmed = true
       }
 
-      return {
-        ...result,
-        // Never show Codex's email as this connection's account unless the two were matched.
-        account: confirmed ? (connectionEmail ?? codex.email) : connectionEmail,
-        note: confirmed
-          ? result.note
-          : `${result.note} Codex CLI is signed in as ${codex.email ?? "an unknown account"}. Could not confirm this connection is that account.`,
+      if (!confirmed) {
+        throw new Unverified(
+          `Can't tell which ChatGPT account this is, so no limits are shown. Limits are read from Codex CLI, which is signed in as ${codexWho}, and showing them here could be another account's numbers.`,
+        )
       }
+
+      return { ...result, account: connectionEmail ?? codex.email }
     },
   }
 }

@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { adapters } from "../src/adapters/index.ts"
 import { collect } from "../src/collect.ts"
-import type { ConnectionLike, Credential, IntegrationLike } from "../src/types.ts"
+import { Unverified } from "../src/errors.ts"
+import type { Adapter, ConnectionLike, Credential, IntegrationLike } from "../src/types.ts"
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
@@ -110,6 +111,58 @@ test("connections that need sign-in are reported, not fetched", async () => {
   })
   assert.equal(rows[0]!.status, "needs_auth")
   assert.equal(called, false)
+})
+
+test("rows are tagged with whether they are the connection OpenCode uses now", async () => {
+  const { rows } = await collect({
+    integrations: [integrations[0]!],
+    adapters,
+    resolve,
+    fetch: fakeFetch,
+    peaks: {},
+    active: { openrouter: "c2" },
+  })
+  assert.equal(rows.find((row) => row.id === "openrouter:c1")!.active, false)
+  assert.equal(rows.find((row) => row.id === "openrouter:c2")!.active, true)
+})
+
+test("when the active connection is unknown the flag is left out, not guessed", async () => {
+  const { rows } = await collect({ integrations: [integrations[0]!], adapters, resolve, fetch: fakeFetch, peaks: {} })
+  assert.ok(rows.every((row) => !("active" in row)))
+})
+
+test("an adapter that cannot confirm the account yields a warning row with no numbers", async () => {
+  const unsure: Adapter = {
+    id: "unsure",
+    integrations: ["openrouter"],
+    async fetch() {
+      throw new Unverified("Can't tell which account this is.")
+    },
+  }
+  const { rows } = await collect({
+    integrations: [integrations[0]!],
+    adapters: [unsure],
+    resolve,
+    fetch: fakeFetch,
+    peaks: {},
+  })
+  assert.equal(rows.length, 2)
+  for (const row of rows) {
+    assert.equal(row.status, "unverified")
+    assert.match(row.message ?? "", /Can't tell which account/)
+    assert.equal(row.pctLeft, undefined)
+    assert.equal(row.remaining, undefined)
+    assert.equal(row.windows, undefined)
+  }
+})
+
+test("providers with no usage API say why, in plain words", async () => {
+  const { rows } = await collect({ integrations, adapters, resolve, fetch: fakeFetch, peaks: {} })
+  assert.match(rows.find((row) => row.integrationID === "anthropic")!.message ?? "", /can't be read/)
+  assert.notEqual(
+    rows.find((row) => row.integrationID === "anthropic")!.message,
+    rows.find((row) => row.integrationID === "xai")!.message,
+  )
 })
 
 test("secrets never appear in row output, even when a provider echoes one back", async () => {
