@@ -2,6 +2,7 @@ import type { Adapter, Credential } from "../types.ts"
 import { claude, makeClaudeAdapter } from "./claude.ts"
 import { codex } from "./codex.ts"
 import { deepseek } from "./deepseek.ts"
+import { grok } from "./grok.ts"
 import { moonshot } from "./moonshot.ts"
 import { openrouter } from "./openrouter.ts"
 
@@ -9,7 +10,7 @@ import { openrouter } from "./openrouter.ts"
  * To add a provider: create `src/adapters/<name>.ts` exporting an `Adapter`, then add it here.
  * See CONTRIBUTING.md.
  */
-export const adapters: readonly Adapter[] = [openrouter, deepseek, moonshot, codex, claude]
+export const adapters: readonly Adapter[] = [openrouter, deepseek, moonshot, grok, codex, claude]
 
 /** The adapters with the user's plugin options applied. */
 export function adaptersFor(options: Record<string, unknown>): readonly Adapter[] {

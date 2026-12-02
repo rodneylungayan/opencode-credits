@@ -97,9 +97,13 @@ export function sampleBalances(now = Date.now()): BalancesOutput {
       provider: "xAI",
       label: "Work",
       source: "credential",
-      status: "unsupported",
-      message:
-        "xAI's billing API only reports prepaid API credits, not a Grok subscription's allowance, so % left can't be read for a subscription.",
+      status: "ok",
+      adapter: "grok",
+      unit: "percent",
+      pctLeft: 40,
+      pctBasis: "provider",
+      windows: [{ name: "weekly", pctLeft: 40, resetsAt: now + 4 * 24 * hour }],
+      note: "Read from xAI SuperGrok weekly credits.",
       active: true,
     },
     {

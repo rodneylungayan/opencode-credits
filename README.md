@@ -43,6 +43,7 @@ Only some providers can report what is left. Each one needs its own setup to sho
 | --- | --- |
 | **Claude plan** (`claude-agent`) | [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and signed in. Check with `claude auth status`. |
 | **ChatGPT plan** (`openai`, sign-in) | [Codex CLI](https://github.com/openai/codex) signed in on the same machine and used at least once, so it has recorded your limits. |
+| **Grok / SuperGrok** (`xai`, OAuth) | xAI SuperGrok or Headless connected in OpenCode with `/connect`. API keys cannot show the weekly pool. |
 | **OpenRouter, DeepSeek, Moonshot** | An API key connected in OpenCode that is allowed to read the balance. |
 | **Anything else** | Nothing. It is listed with a clear "no usage limit data" status and what OpenCode recorded. |
 
@@ -124,7 +125,7 @@ flowchart LR
 
 ### Where "% left" comes from
 
-1. **The provider's own percentage.** ChatGPT and Claude windows, OpenRouter credits.
+1. **The provider's own percentage.** ChatGPT, Claude and SuperGrok windows, OpenRouter credits.
 2. **Your budget.** Set `budgets` in the options. % left is the budget minus what OpenCode recorded in the last 30 days.
 3. **The highest balance seen.** For balance-only providers (DeepSeek, Moonshot). The plugin remembers the highest balance it has seen and measures against it. The card says so.
 
@@ -134,6 +135,7 @@ flowchart LR
 | --- | --- | --- |
 | Claude plan (`claude-agent`) | Runs Claude Code's own `/usage` command | Session and weekly % left, with reset times |
 | ChatGPT plan (`openai` sign-in) | Local Codex CLI logs | 5-hour and weekly % left |
+| Grok / SuperGrok (`xai` OAuth) | SuperGrok weekly billing for the signed-in subscription | Weekly % left, with reset time |
 | OpenRouter | `GET /api/v1/credits` | Credits left, % left |
 | DeepSeek | `GET /user/balance` | Balance left |
 | Moonshot (Kimi) | `GET /v1/users/me/balance` | Balance left |
@@ -153,7 +155,7 @@ flowchart LR
 - **Claude plan limits** come from running `claude -p "/usage"`, Claude Code's built-in command. It is local, so it does not use the model or count as a prompt. It reads the one account Claude Code is signed in to on this machine, which is the login the Claude Agent provider uses. Anthropic has no official API for this, so if a future Claude Code changes the `/usage` text, the card shows an error instead of wrong values.
 - **ChatGPT plan limits** are read from the Codex CLI logs on this machine, so they update when Codex is used. They belong to the one ChatGPT account Codex is signed in to. A connection is matched by the email OpenCode stores for it, or by its ChatGPT account id when the token carries one. **If it cannot be confirmed, the card shows a warning and no numbers**, so one account's limits are never shown under another account.
 - **Several accounts, one provider.** OpenCode records activity per provider, not per account, so that activity line is labelled "all accounts on this provider".
-- **Grok / xAI.** xAI's billing API only reports prepaid API credits, not a Grok subscription's allowance, so a subscription shows "no usage limit data".
+- **Grok / SuperGrok.** Weekly % left is read from xAI's SuperGrok billing for an OAuth connection (SuperGrok Subscription or Headless). That endpoint is unofficial and may change; if it does, the card shows an error instead of wrong values. An xAI API key still shows "no usage limit data", because prepaid API credits are a different pool.
 
 ## For other clients: RPC
 
@@ -166,8 +168,8 @@ Returns `{ "output": { "rows": [...], "generatedAt": 0 } }`. Results are cached 
 
 ## What is verified
 
-- Unit tests (`npm test`, 57 of them) cover the collector, every adapter against mocked responses, the Codex and Claude parsers and account matching, the provider pill logic and usage maths.
-- Loaded into a running OpenCode server and called over the real RPC route with real accounts. The Claude and Codex adapters, per-account matching, active-account detection, provider filtering and the JSON contract were checked this way.
+- Unit tests (`npm test`) cover the collector, every adapter against mocked responses, the Codex, Claude and Grok parsers and account matching, the provider pill logic and usage maths.
+- Loaded into a running OpenCode server and called over the real RPC route with real accounts. The Claude, Codex and Grok adapters, per-account matching, active-account detection, provider filtering and the JSON contract were checked this way.
 - OpenRouter, DeepSeek and Moonshot adapters have only been checked against documented response shapes, not live keys. Please open an issue if one is wrong.
 - The Credits and Usage views were rendered in a browser from the real components (see the screenshots, sample data).
 - **Not yet verified:** the exact placement of the composer pill and the bottom-left bubble inside OpenCode's window. The desktop plugin API is experimental and can change between releases.
